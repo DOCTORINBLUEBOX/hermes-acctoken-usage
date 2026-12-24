@@ -596,6 +596,17 @@ function UsagePage({ fetchSummary }) {
   const now = new Date()
   const dayLabel = `${now.getMonth() + 1} 月 ${now.getDate()} 日`
 
+  const models = data.models || []
+  // 兜底：后端旧版本没有 week.calls/tokens/rpm/tpm 时，用 models 汇总 + 前端计算
+  const weekCalls = week.calls ?? models.reduce((s, m) => s + (m.calls || 0), 0)
+  const weekTokens = week.tokens ?? models.reduce((s, m) => s + (m.tokens || 0), 0)
+  const weekMin = Math.max(1, (now.getTime() - new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6).getTime()) / 60000)
+  const todayMin = Math.max(1, (now.getTime() - new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()) / 60000)
+  const weekRpm = week.rpm ?? Math.round((weekCalls / weekMin) * 100) / 100
+  const weekTpm = week.tpm ?? Math.round(weekTokens / weekMin)
+  const todayRpm = today.rpm ?? Math.round(((today.calls || 0) / todayMin) * 100) / 100
+  const todayTpm = today.tpm ?? Math.round((today.tokens || 0) / todayMin)
+
   return jsxs('div', {
     style: { padding: 24, display: 'flex', flexDirection: 'column', gap: 16, maxWidth: 1000, width: '100%' },
     children: [
@@ -662,7 +673,7 @@ function UsagePage({ fetchSummary }) {
                 children: [
                   statCell('大约还能用', daysLeft === null ? '—' : `${daysLeft} 天`),
                   statCell('累计花费', fmtMoney(data.used)),
-                  statCell('累计调用', `${(totals.calls || 0).toLocaleString()} 次`, 'Hermes 本地'),
+                  statCell('累计调用', totals.calls != null ? `${totals.calls.toLocaleString()} 次` : '—', 'Hermes 本地'),
                 ],
               }),
               jsx('div', {
@@ -690,8 +701,8 @@ function UsagePage({ fetchSummary }) {
                 children: [
                   statCell('调用次数', `${today.calls || 0}`),
                   statCell('Token', fmtTokens(today.tokens)),
-                  statCell('平均 RPM', `${today.rpm ?? 0}`),
-                  statCell('平均 TPM', fmtTokens(today.tpm)),
+                  statCell('平均 RPM', `${todayRpm}`),
+                  statCell('平均 TPM', fmtTokens(todayTpm)),
                 ],
               }),
             ],
@@ -720,11 +731,11 @@ function UsagePage({ fetchSummary }) {
               backgroundColor: 'color-mix(in srgb, var(--foreground) 5%, transparent)',
             },
             children: [
-              statCell('调用次数', `${week.calls || 0}`),
+              statCell('调用次数', `${weekCalls}`),
               statCell('花费', fmtMoney(week.cost)),
-              statCell('Token', fmtTokens(week.tokens)),
-              statCell('平均 RPM', `${week.rpm ?? 0}`),
-              statCell('平均 TPM', fmtTokens(week.tpm)),
+              statCell('Token', fmtTokens(weekTokens)),
+              statCell('平均 RPM', `${weekRpm}`),
+              statCell('平均 TPM', fmtTokens(weekTpm)),
             ],
           }),
           jsxs('div', {
@@ -745,7 +756,7 @@ function UsagePage({ fetchSummary }) {
                 style: { display: 'flex', flexDirection: 'column', gap: 12, minWidth: 0 },
                 children: [
                   jsx('div', { style: { fontSize: 12, color: 'var(--ui-text-secondary)' }, children: '调用次数排行' }),
-                  jsx(ModelList, { models: data.models }),
+                  jsx(ModelList, { models: models }),
                 ],
               }),
             ],
