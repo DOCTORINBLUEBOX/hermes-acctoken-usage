@@ -398,13 +398,13 @@ function Chip({ fetchSummary }) {
 // ---------------------------------------------------------------------------
 // detail page
 // ---------------------------------------------------------------------------
-function Card({ title, children, hint }) {
+function statCell(label, value, hint) {
   return jsxs('div', {
-    className: 'rounded-lg border border-(--ui-stroke-secondary) p-4 flex flex-col gap-1',
+    className: 'flex flex-col gap-0.5 min-w-0',
     children: [
-      jsx('div', { className: 'text-xs text-(--ui-text-tertiary)', children: title }),
-      children,
-      hint ? jsx('div', { className: 'text-[0.6875rem] text-(--ui-text-quaternary)', children: hint }) : null,
+      jsx('div', { className: 'text-[0.6875rem] text-(--ui-text-quaternary)', children: label }),
+      jsx('div', { className: 'text-lg font-semibold tabular-nums truncate', children: value }),
+      hint ? jsx('div', { className: 'text-[0.6875rem] text-(--ui-text-quaternary) truncate', children: hint }) : null,
     ],
   })
 }
@@ -412,32 +412,78 @@ function Card({ title, children, hint }) {
 function WeekBars({ week }) {
   const days = (week && week.days) || []
   const max = Math.max(0.01, ...days.map(d => num(d.cost) || 0))
-  return jsx('div', {
-    className: 'flex items-end gap-2 h-36 pt-2',
-    children: days.map(d => {
-      const cost = num(d.cost)
-      const pct = cost === null ? 0 : Math.max(2, Math.round((cost / max) * 100))
+  const grid = [0.25, 0.5, 0.75, 1]
+  return jsxs('div', {
+    className: 'relative h-44',
+    children: [
+      ...grid.map(g => jsx('div', {
+        key: `g${g}`,
+        className: 'absolute left-0 right-0 border-t border-dashed',
+        style: { bottom: `${g * 100}%`, borderColor: 'var(--ui-stroke-secondary)', opacity: 0.5 },
+      })),
+      jsx('div', {
+        className: 'relative flex items-end justify-around gap-3 h-full pt-4',
+        children: days.map(d => {
+          const cost = num(d.cost)
+          const pct = cost === null ? 0 : Math.max(3, Math.round((cost / max) * 100))
+          return jsxs('div', {
+            className: 'flex-1 h-full flex flex-col items-center gap-1.5 min-w-0',
+            children: [
+              jsx('div', {
+                className: 'flex-1 w-full flex items-end justify-center min-h-0',
+                children: jsx('div', {
+                  className: 'w-2.5 rounded-t-sm',
+                  style: {
+                    height: `${pct}%`,
+                    backgroundColor: 'var(--foreground)',
+                    opacity: d.source === 'none' ? 0.12 : d.source === 'estimate' ? 0.4 : 0.9,
+                  },
+                  title: `${d.date} ${fmtMoney(cost)}（${SOURCE_LABEL[d.source] || d.source}）`,
+                }),
+              }),
+              jsx('div', { className: 'text-[0.625rem] text-(--ui-text-quaternary)', children: `${d.day}` }),
+            ],
+          })
+        }),
+      }),
+    ],
+  })
+}
+
+function ModelList({ models }) {
+  if (!models || !models.length) {
+    return jsx('div', { className: 'text-xs text-(--ui-text-quaternary)', children: '近 7 天没有本地用量记录' })
+  }
+  const totalCalls = models.reduce((s, m) => s + (m.calls || 0), 0) || 1
+  return jsxs('div', {
+    className: 'flex flex-col gap-3',
+    children: models.slice(0, 6).map(m => {
+      const pct = (m.calls / totalCalls) * 100
       return jsxs('div', {
-        className: 'flex-1 h-full flex flex-col items-center justify-end gap-1',
+        className: 'flex flex-col gap-1.5',
         children: [
-          jsx('div', {
-            className: 'text-[0.625rem] text-(--ui-text-quaternary)',
-            children: cost === null ? '' : fmtMoney(cost),
-          }),
-          jsx('div', {
-            className: 'w-full rounded-t',
-            style: {
-              height: `${pct}%`,
-              backgroundColor: 'var(--ui-accent)',
-              opacity: d.source === 'none' ? 0.15 : d.source === 'estimate' ? 0.45 : 0.8,
-            },
-            title: `${d.date} ${fmtMoney(cost)}（${SOURCE_LABEL[d.source] || d.source}）`,
+          jsxs('div', {
+            className: 'flex items-center justify-between text-xs gap-2',
+            children: [
+              jsx('span', { className: 'font-medium truncate', children: m.model }),
+              jsx('span', { className: 'text-(--ui-text-tertiary) shrink-0', children: `${m.calls} 次` }),
+            ],
           }),
           jsxs('div', {
-            className: 'text-[0.625rem] text-(--ui-text-quaternary) flex flex-col items-center',
+            className: 'flex items-center gap-2',
             children: [
-              jsx('span', { children: `${d.day}` }),
-              jsx('span', { children: d.label.replace('周', '') }),
+              jsx('div', {
+                className: 'h-1.5 flex-1 rounded-full overflow-hidden',
+                style: { backgroundColor: 'var(--ui-stroke-secondary)' },
+                children: jsx('div', {
+                  className: 'h-full rounded-full',
+                  style: { width: `${Math.max(1, pct)}%`, backgroundColor: 'var(--foreground)', opacity: 0.85 },
+                }),
+              }),
+              jsx('span', {
+                className: 'text-[0.6875rem] text-(--ui-text-quaternary) w-11 text-right tabular-nums',
+                children: `${pct.toFixed(1)}%`,
+              }),
             ],
           }),
         ],
@@ -446,77 +492,35 @@ function WeekBars({ week }) {
   })
 }
 
-function ModelList({ models }) {
-  if (!models || !models.length) {
-    return jsx('div', { className: 'text-xs text-(--ui-text-quaternary)', children: '近 7 天没有本地用量记录' })
-  }
-  return jsxs('div', {
-    className: 'flex flex-col gap-2',
-    children: models.map(m => jsxs('div', {
-      className: 'flex flex-col gap-1',
-      children: [
-        jsxs('div', {
-          className: 'flex items-center justify-between text-xs',
-          children: [
-            jsx('span', { className: 'font-medium', children: m.model }),
-            jsx('span', { className: 'text-(--ui-text-tertiary)', children: `${fmtMoney(m.cost)} · ${(m.share * 100).toFixed(1)}%` }),
-          ],
-        }),
-        jsx('div', {
-          className: 'h-1.5 w-full rounded-full bg-(--ui-stroke-secondary) overflow-hidden',
-          children: jsx('div', {
-            className: 'h-full rounded-full',
-            style: { width: `${Math.max(1, Math.round(m.share * 100))}%`, backgroundColor: 'var(--ui-accent)' },
-          }),
-        }),
-        jsx('div', {
-          className: 'text-[0.6875rem] text-(--ui-text-quaternary)',
-          children: `${fmtTokens(m.tokens)} tokens · ${m.calls} 次调用`,
-        }),
-      ],
-    })),
-  })
-}
-
 // 当前会话 token 统计（复用 TokenStat 的 turnState）
 function SessionCard() {
   const ts = useValue(turnState)
   const focusedRt = useValue(host.state.focusedSessionId)
   const focusedSt = useValue(host.state.focusedStoredSessionId)
-  const active = (ts.sid === focusedSt || ts.sid === focusedRt) && ts.cumTotal !== null
+  const active = ts.cumTotal !== null && (ts.sid === focusedSt || ts.sid === focusedRt || focusedSt === null || focusedRt === null)
 
-  const cell = (title, value, hint) => jsxs('div', {
-    className: 'flex flex-col gap-0.5',
+  return jsxs('div', {
+    className: 'rounded-2xl border border-(--ui-stroke-secondary) p-5 flex flex-col gap-3',
     children: [
-      jsx('div', { className: 'text-[0.6875rem] text-(--ui-text-quaternary)', children: title }),
-      jsx('div', { className: 'text-base font-semibold', children: value }),
-      hint ? jsx('div', { className: 'text-[0.6875rem] text-(--ui-text-quaternary)', children: hint }) : null,
+      jsxs('div', {
+        className: 'flex items-center justify-between',
+        children: [
+          jsx('div', { className: 'text-sm text-(--ui-text-secondary)', children: '当前会话' }),
+          jsx('div', { className: 'text-[0.6875rem] text-(--ui-text-quaternary)', children: ts.model || '' }),
+        ],
+      }),
+      active
+        ? jsxs('div', {
+            className: 'grid grid-cols-4 gap-4',
+            children: [
+              statCell('总量', fmtTokens(ts.cumTotal), `输入 ${fmtTokens(ts.cumIn)} / 输出 ${fmtTokens(ts.cumOut)}`),
+              statCell(ts.liveTotal !== null ? '本轮（进行中）' : '上轮', fmtTokens(ts.liveTotal !== null ? ts.liveTotal : ts.lastDelta)),
+              statCell('上下文', ts.ctxPct === null ? '—' : `${Math.round(ts.ctxPct)}%`),
+              statCell('缓存命中', ts.cacheHit === null ? '—' : `${Math.round(ts.cacheHit)}%`),
+            ],
+          })
+        : jsx('div', { className: 'text-xs text-(--ui-text-quaternary)', children: '聚焦会话还没有上报用量' }),
     ],
-  })
-
-  return jsx('div', {
-    className: 'rounded-lg border border-(--ui-stroke-secondary) p-4 flex flex-col gap-3',
-    children: jsxs('div', {
-      className: 'flex flex-col gap-2',
-      children: [
-        jsx('div', { className: 'text-xs text-(--ui-text-tertiary)', children: '当前会话' }),
-        active
-          ? jsxs('div', {
-              className: 'grid grid-cols-4 gap-3',
-              children: [
-                cell('总量', fmtTokens(ts.cumTotal), `输入 ${fmtTokens(ts.cumIn)} / 输出 ${fmtTokens(ts.cumOut)}`),
-                cell(
-                  ts.liveTotal !== null ? '本轮（进行中）' : '上轮',
-                  ts.liveTotal !== null ? fmtTokens(ts.liveTotal) : fmtTokens(ts.lastDelta),
-                  ts.model || '',
-                ),
-                cell('上下文', ts.ctxPct === null ? '—' : `${Math.round(ts.ctxPct)}%`),
-                cell('缓存命中', ts.cacheHit === null ? '—' : `${Math.round(ts.cacheHit)}%`),
-              ],
-            })
-          : jsx('div', { className: 'text-xs text-(--ui-text-quaternary)', children: '聚焦会话还没有上报用量' }),
-      ],
-    }),
   })
 }
 
@@ -546,10 +550,20 @@ function UsagePage({ fetchSummary }) {
   const t = todayCost(data)
   const week = data.week || {}
   const daysLeft = data.days_left
+  const today = data.today || {}
+  const totals = data.totals || {}
+  const dayLabel = (() => {
+    const d = new Date()
+    return `${d.getMonth() + 1} 月 ${d.getDate()} 日`
+  })()
+
+  const statBarBg = { backgroundColor: 'color-mix(in srgb, var(--foreground) 5%, transparent)' }
+  const divider = { backgroundColor: 'var(--ui-stroke-secondary)' }
 
   return jsxs('div', {
-    className: 'p-6 flex flex-col gap-4 max-w-3xl',
+    className: 'p-6 flex flex-col gap-4 max-w-5xl',
     children: [
+      // ── 顶栏 ──
       jsxs('div', {
         className: 'flex items-center justify-between',
         children: [
@@ -565,66 +579,135 @@ function UsagePage({ fetchSummary }) {
           }),
           jsx('button', {
             type: 'button',
-            className: 'rounded border border-(--ui-stroke-secondary) px-2 py-1 text-xs hover:bg-(--chrome-action-hover)',
+            className: 'rounded-md border border-(--ui-stroke-secondary) px-2.5 py-1 text-xs hover:bg-(--chrome-action-hover)',
             onClick: () => refetch(),
             children: '刷新',
           }),
         ],
       }),
 
+      // ── 上排：能用的额度 + 今天 ──
       jsxs('div', {
-        className: 'grid grid-cols-3 gap-3',
+        className: 'grid grid-cols-3 gap-4',
         children: [
-          jsx(Card, {
-            title: '可用额度',
-            children: jsx('div', { className: 'text-2xl font-semibold', children: fmtMoney(data.balance) }),
-            hint: `总额度 ${fmtMoney(data.limit)} · 已用 ${fmtMoney(data.used)}`,
+          jsxs('div', {
+            className: 'col-span-2 rounded-2xl border border-(--ui-stroke-secondary) p-5 flex flex-col gap-3',
+            children: [
+              jsxs('div', {
+                className: 'flex items-center justify-between',
+                children: [
+                  jsx('div', { className: 'text-sm text-(--ui-text-secondary)', children: '能用的额度' }),
+                  jsxs('div', {
+                    className: 'inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 text-[0.6875rem]',
+                    style: { color: 'var(--ui-accent)', backgroundColor: 'color-mix(in srgb, var(--ui-accent) 12%, transparent)' },
+                    children: [
+                      jsx('span', { className: 'inline-block h-1.5 w-1.5 rounded-full', style: { backgroundColor: 'var(--ui-accent)' } }),
+                      '正常',
+                    ],
+                  }),
+                ],
+              }),
+              jsx('div', { className: 'text-4xl font-semibold tabular-nums', children: fmtMoney(data.balance) }),
+              jsx('div', {
+                className: 'text-xs text-(--ui-text-tertiary)',
+                children: `总额度 ${fmtMoney(data.limit)} · 累计已用 ${fmtMoney(data.used)}`,
+              }),
+              jsx('div', { className: 'h-px w-full my-1', style: divider }),
+              jsxs('div', {
+                className: 'grid grid-cols-3 gap-4',
+                children: [
+                  statCell('大约还能用', daysLeft === null ? '—' : `${daysLeft} 天`),
+                  statCell('累计花费', fmtMoney(data.used)),
+                  statCell('累计调用', `${(totals.calls || 0).toLocaleString()} 次`, 'Hermes 本地'),
+                ],
+              }),
+              jsx('div', {
+                className: 'text-xs text-(--ui-text-quaternary)',
+                children: data.avg_daily ? `按近 7 天平均每天 ${fmtMoney(data.avg_daily)}` : `快照覆盖 ${week.covered_days || 0} 天`,
+              }),
+            ],
           }),
-          jsx(Card, {
-            title: '今日花费',
-            children: jsx('div', {
-              className: 'text-2xl font-semibold',
-              children: `${t.source === 'estimate' ? '~' : ''}${fmtMoney(t.value)}`,
-            }),
-            hint: todayHint(data, t),
-          }),
-          jsx(Card, {
-            title: '近 7 天花费',
-            children: jsx('div', { className: 'text-2xl font-semibold', children: fmtMoney(week.cost) }),
-            hint: data.avg_daily
-              ? `日均 ${fmtMoney(data.avg_daily)} · 预计可用 ${daysLeft ?? '—'} 天`
-              : `覆盖 ${week.covered_days || 0} 天`,
+
+          jsxs('div', {
+            className: 'rounded-2xl border border-(--ui-stroke-secondary) p-5 flex flex-col gap-3',
+            children: [
+              jsxs('div', {
+                className: 'flex items-center justify-between',
+                children: [
+                  jsx('div', { className: 'text-sm font-medium', children: '今天' }),
+                  jsx('div', { className: 'text-xs text-(--ui-text-quaternary)', children: dayLabel }),
+                ],
+              }),
+              jsx('div', {
+                className: 'text-3xl font-semibold tabular-nums',
+                children: `${t.source === 'estimate' ? '~' : ''}${fmtMoney(t.value)}`,
+              }),
+              jsx('div', { className: 'text-[0.6875rem] text-(--ui-text-quaternary)', children: todayHint(data, t) }),
+              jsx('div', { className: 'h-px w-full my-1', style: divider }),
+              jsxs('div', {
+                className: 'grid grid-cols-2 gap-3',
+                children: [
+                  statCell('调用次数', `${today.calls || 0}`),
+                  statCell('Token', fmtTokens(today.tokens)),
+                  statCell('平均 RPM', `${today.rpm ?? 0}`),
+                  statCell('平均 TPM', fmtTokens(today.tpm)),
+                ],
+              }),
+            ],
           }),
         ],
       }),
 
+      // ── 用量大卡 ──
+      jsxs('div', {
+        className: 'rounded-2xl border border-(--ui-stroke-secondary) p-5 flex flex-col gap-4',
+        children: [
+          jsxs('div', {
+            className: 'flex items-center justify-between',
+            children: [
+              jsx('div', { className: 'text-sm font-medium', children: '用量' }),
+              jsx('div', { className: 'text-xs text-(--ui-text-quaternary)', children: '近 7 天 · 按天' }),
+            ],
+          }),
+          jsxs('div', {
+            className: 'rounded-xl px-4 py-3 grid grid-cols-5 gap-4',
+            style: statBarBg,
+            children: [
+              statCell('调用次数', `${week.calls || 0}`),
+              statCell('花费', fmtMoney(week.cost)),
+              statCell('Token', fmtTokens(week.tokens)),
+              statCell('平均 RPM', `${week.rpm ?? 0}`),
+              statCell('平均 TPM', fmtTokens(week.tpm)),
+            ],
+          }),
+          jsxs('div', {
+            className: 'grid grid-cols-5 gap-6',
+            children: [
+              jsxs('div', {
+                className: 'col-span-3 flex flex-col gap-2 min-w-0',
+                children: [
+                  jsx('div', { className: 'text-xs text-(--ui-text-secondary)', children: '花费 · 按天' }),
+                  jsx(WeekBars, { week }),
+                  jsx('div', {
+                    className: 'text-[0.6875rem] text-(--ui-text-quaternary)',
+                    children: '实心 = 平台快照差分（精确）；半透明 = 本地 Hermes 用量估算',
+                  }),
+                ],
+              }),
+              jsxs('div', {
+                className: 'col-span-2 flex flex-col gap-3 min-w-0',
+                children: [
+                  jsx('div', { className: 'text-xs text-(--ui-text-secondary)', children: '调用次数排行' }),
+                  jsx(ModelList, { models: data.models }),
+                ],
+              }),
+            ],
+          }),
+        ],
+      }),
+
+      // ── 当前会话 ──
       jsx(SessionCard, {}),
-
-      jsx('div', {
-        className: 'rounded-lg border border-(--ui-stroke-secondary) p-4 flex flex-col gap-2',
-        children: jsxs('div', {
-          className: 'flex flex-col gap-1',
-          children: [
-            jsx('div', { className: 'text-xs text-(--ui-text-tertiary)', children: '近 7 天（按天）' }),
-            jsx(WeekBars, { week }),
-            jsx('div', {
-              className: 'text-[0.6875rem] text-(--ui-text-quaternary)',
-              children: '实心 = 平台快照差分（精确）；半透明 = 本地 Hermes 用量估算',
-            }),
-          ],
-        }),
-      }),
-
-      jsx('div', {
-        className: 'rounded-lg border border-(--ui-stroke-secondary) p-4 flex flex-col gap-3',
-        children: jsxs('div', {
-          className: 'flex flex-col gap-3',
-          children: [
-            jsx('div', { className: 'text-xs text-(--ui-text-tertiary)', children: '按模型（近 7 天 · 本地估算）' }),
-            jsx(ModelList, { models: data.models }),
-          ],
-        }),
-      }),
     ],
   })
 }
