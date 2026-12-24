@@ -1,0 +1,8 @@
+{
+  "name": "acctoken-usage",
+  "label": "ACCTOKEN 用量",
+  "description": "ACCTOKEN 中转站额度与用量：余额、今日/近 7 天花费、按模型统计",
+  "version": "1.0.0",
+  "icon": "Wallet",
+  "api": "plugin_api.py"
+}
