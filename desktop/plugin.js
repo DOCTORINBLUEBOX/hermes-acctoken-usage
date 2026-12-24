@@ -82,7 +82,7 @@ function useSummary(fetchSummary) {
     queryKey: ['acctoken-usage', 'summary'],
     queryFn: () => fetchSummary(),
     refetchInterval: REFETCH_MS,
-    staleTime: 60 * 1000,
+    staleTime: 0,
   })
 }
 
@@ -396,15 +396,37 @@ function Chip({ fetchSummary }) {
 }
 
 // ---------------------------------------------------------------------------
-// detail page
+// detail page — 布局用 inline style（不依赖 app 的 tailwind 类是否被编译）
 // ---------------------------------------------------------------------------
-function statCell(label, value, hint) {
+const CARD = {
+  borderRadius: 16,
+  border: '1px solid var(--ui-stroke-secondary)',
+  padding: 20,
+  display: 'flex',
+  flexDirection: 'column',
+  gap: 12,
+}
+const DIVIDER = { height: 1, width: '100%', backgroundColor: 'var(--ui-stroke-secondary)', margin: '4px 0' }
+const LABEL = { fontSize: 11, color: 'var(--ui-text-quaternary)' }
+const BIG_NUM = { fontSize: 36, fontWeight: 600, lineHeight: 1.1, fontVariantNumeric: 'tabular-nums' }
+
+function statCell(label, value, hint, size) {
   return jsxs('div', {
-    className: 'flex flex-col gap-0.5 min-w-0',
+    style: { display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 },
     children: [
-      jsx('div', { className: 'text-[0.6875rem] text-(--ui-text-quaternary)', children: label }),
-      jsx('div', { className: 'text-lg font-semibold tabular-nums truncate', children: value }),
-      hint ? jsx('div', { className: 'text-[0.6875rem] text-(--ui-text-quaternary) truncate', children: hint }) : null,
+      jsx('div', { style: LABEL, children: label }),
+      jsx('div', {
+        style: {
+          fontSize: size || 18,
+          fontWeight: 600,
+          fontVariantNumeric: 'tabular-nums',
+          whiteSpace: 'nowrap',
+          overflow: 'hidden',
+          textOverflow: 'ellipsis',
+        },
+        children: value,
+      }),
+      hint ? jsx('div', { style: LABEL, children: hint }) : null,
     ],
   })
 }
@@ -414,26 +436,41 @@ function WeekBars({ week }) {
   const max = Math.max(0.01, ...days.map(d => num(d.cost) || 0))
   const grid = [0.25, 0.5, 0.75, 1]
   return jsxs('div', {
-    className: 'relative h-44',
+    style: { position: 'relative', height: 200, width: '100%' },
     children: [
       ...grid.map(g => jsx('div', {
         key: `g${g}`,
-        className: 'absolute left-0 right-0 border-t border-dashed',
-        style: { bottom: `${g * 100}%`, borderColor: 'var(--ui-stroke-secondary)', opacity: 0.5 },
+        style: {
+          position: 'absolute',
+          left: 0,
+          right: 0,
+          bottom: `${g * 100}%`,
+          borderTop: '1px dashed var(--ui-stroke-secondary)',
+          opacity: 0.5,
+        },
       })),
       jsx('div', {
-        className: 'relative flex items-end justify-around gap-3 h-full pt-4',
+        style: {
+          position: 'relative',
+          display: 'flex',
+          alignItems: 'flex-end',
+          justifyContent: 'space-around',
+          gap: 12,
+          height: '100%',
+          paddingTop: 16,
+        },
         children: days.map(d => {
           const cost = num(d.cost)
           const pct = cost === null ? 0 : Math.max(3, Math.round((cost / max) * 100))
           return jsxs('div', {
-            className: 'flex-1 h-full flex flex-col items-center gap-1.5 min-w-0',
+            style: { flex: 1, height: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, minWidth: 0 },
             children: [
               jsx('div', {
-                className: 'flex-1 w-full flex items-end justify-center min-h-0',
+                style: { flex: 1, width: '100%', display: 'flex', alignItems: 'flex-end', justifyContent: 'center', minHeight: 0 },
                 children: jsx('div', {
-                  className: 'w-2.5 rounded-t-sm',
                   style: {
+                    width: 10,
+                    borderRadius: '2px 2px 0 0',
                     height: `${pct}%`,
                     backgroundColor: 'var(--foreground)',
                     opacity: d.source === 'none' ? 0.12 : d.source === 'estimate' ? 0.4 : 0.9,
@@ -441,7 +478,7 @@ function WeekBars({ week }) {
                   title: `${d.date} ${fmtMoney(cost)}（${SOURCE_LABEL[d.source] || d.source}）`,
                 }),
               }),
-              jsx('div', { className: 'text-[0.625rem] text-(--ui-text-quaternary)', children: `${d.day}` }),
+              jsx('div', { style: { fontSize: 10, color: 'var(--ui-text-quaternary)' }, children: `${d.day}` }),
             ],
           })
         }),
@@ -452,36 +489,40 @@ function WeekBars({ week }) {
 
 function ModelList({ models }) {
   if (!models || !models.length) {
-    return jsx('div', { className: 'text-xs text-(--ui-text-quaternary)', children: '近 7 天没有本地用量记录' })
+    return jsx('div', { style: { fontSize: 12, color: 'var(--ui-text-quaternary)' }, children: '近 7 天没有本地用量记录' })
   }
   const totalCalls = models.reduce((s, m) => s + (m.calls || 0), 0) || 1
-  return jsxs('div', {
-    className: 'flex flex-col gap-3',
+  return jsx('div', {
+    style: { display: 'flex', flexDirection: 'column', gap: 12 },
     children: models.slice(0, 6).map(m => {
       const pct = (m.calls / totalCalls) * 100
       return jsxs('div', {
-        className: 'flex flex-col gap-1.5',
+        style: { display: 'flex', flexDirection: 'column', gap: 6 },
         children: [
           jsxs('div', {
-            className: 'flex items-center justify-between text-xs gap-2',
+            style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, fontSize: 12 },
             children: [
-              jsx('span', { className: 'font-medium truncate', children: m.model }),
-              jsx('span', { className: 'text-(--ui-text-tertiary) shrink-0', children: `${m.calls} 次` }),
+              jsx('span', { style: { fontWeight: 500, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }, children: m.model }),
+              jsx('span', { style: { color: 'var(--ui-text-tertiary)', flexShrink: 0 }, children: `${m.calls} 次` }),
             ],
           }),
           jsxs('div', {
-            className: 'flex items-center gap-2',
+            style: { display: 'flex', alignItems: 'center', gap: 8 },
             children: [
               jsx('div', {
-                className: 'h-1.5 flex-1 rounded-full overflow-hidden',
-                style: { backgroundColor: 'var(--ui-stroke-secondary)' },
+                style: { height: 6, flex: 1, borderRadius: 999, overflow: 'hidden', backgroundColor: 'var(--ui-stroke-secondary)' },
                 children: jsx('div', {
-                  className: 'h-full rounded-full',
-                  style: { width: `${Math.max(1, pct)}%`, backgroundColor: 'var(--foreground)', opacity: 0.85 },
+                  style: {
+                    height: '100%',
+                    borderRadius: 999,
+                    width: `${Math.max(1, pct)}%`,
+                    backgroundColor: 'var(--foreground)',
+                    opacity: 0.85,
+                  },
                 }),
               }),
               jsx('span', {
-                className: 'text-[0.6875rem] text-(--ui-text-quaternary) w-11 text-right tabular-nums',
+                style: { fontSize: 11, color: 'var(--ui-text-quaternary)', width: 44, textAlign: 'right', fontVariantNumeric: 'tabular-nums' },
                 children: `${pct.toFixed(1)}%`,
               }),
             ],
@@ -500,18 +541,18 @@ function SessionCard() {
   const active = ts.cumTotal !== null && (ts.sid === focusedSt || ts.sid === focusedRt || focusedSt === null || focusedRt === null)
 
   return jsxs('div', {
-    className: 'rounded-2xl border border-(--ui-stroke-secondary) p-5 flex flex-col gap-3',
+    style: CARD,
     children: [
       jsxs('div', {
-        className: 'flex items-center justify-between',
+        style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between' },
         children: [
-          jsx('div', { className: 'text-sm text-(--ui-text-secondary)', children: '当前会话' }),
-          jsx('div', { className: 'text-[0.6875rem] text-(--ui-text-quaternary)', children: ts.model || '' }),
+          jsx('div', { style: { fontSize: 14, color: 'var(--ui-text-secondary)' }, children: '当前会话' }),
+          jsx('div', { style: LABEL, children: ts.model || '' }),
         ],
       }),
       active
         ? jsxs('div', {
-            className: 'grid grid-cols-4 gap-4',
+            style: { display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 16 },
             children: [
               statCell('总量', fmtTokens(ts.cumTotal), `输入 ${fmtTokens(ts.cumIn)} / 输出 ${fmtTokens(ts.cumOut)}`),
               statCell(ts.liveTotal !== null ? '本轮（进行中）' : '上轮', fmtTokens(ts.liveTotal !== null ? ts.liveTotal : ts.lastDelta)),
@@ -519,7 +560,7 @@ function SessionCard() {
               statCell('缓存命中', ts.cacheHit === null ? '—' : `${Math.round(ts.cacheHit)}%`),
             ],
           })
-        : jsx('div', { className: 'text-xs text-(--ui-text-quaternary)', children: '聚焦会话还没有上报用量' }),
+        : jsx('div', { style: { fontSize: 12, color: 'var(--ui-text-quaternary)' }, children: '聚焦会话还没有上报用量' }),
     ],
   })
 }
@@ -528,18 +569,18 @@ function UsagePage({ fetchSummary }) {
   const { data, error, isLoading, refetch, isFetching } = useSummary(fetchSummary)
 
   if (isLoading && !data) {
-    return jsx('div', { className: 'p-6 text-sm text-(--ui-text-tertiary)', children: '正在加载 ACCTOKEN 用量…' })
+    return jsx('div', { style: { padding: 24, fontSize: 14, color: 'var(--ui-text-tertiary)' }, children: '正在加载 ACCTOKEN 用量…' })
   }
   if (error || (data && !data.ok)) {
     const msg = (data && data.error) || (error && error.message) || '未知错误'
     return jsxs('div', {
-      className: 'p-6 flex flex-col gap-3 text-sm',
+      style: { padding: 24, display: 'flex', flexDirection: 'column', gap: 12, fontSize: 14 },
       children: [
-        jsx('div', { className: 'font-medium', children: 'ACCTOKEN 用量' }),
-        jsx('div', { className: 'text-(--ui-text-tertiary)', children: `加载失败：${msg}` }),
+        jsx('div', { style: { fontWeight: 500 }, children: 'ACCTOKEN 用量' }),
+        jsx('div', { style: { color: 'var(--ui-text-tertiary)' }, children: `加载失败：${msg}` }),
         jsx('button', {
           type: 'button',
-          className: 'self-start rounded border border-(--ui-stroke-secondary) px-2 py-1 text-xs hover:bg-(--chrome-action-hover)',
+          style: { alignSelf: 'flex-start', borderRadius: 6, border: '1px solid var(--ui-stroke-secondary)', padding: '4px 10px', fontSize: 12 },
           onClick: () => refetch(),
           children: '重试',
         }),
@@ -552,34 +593,29 @@ function UsagePage({ fetchSummary }) {
   const daysLeft = data.days_left
   const today = data.today || {}
   const totals = data.totals || {}
-  const dayLabel = (() => {
-    const d = new Date()
-    return `${d.getMonth() + 1} 月 ${d.getDate()} 日`
-  })()
-
-  const statBarBg = { backgroundColor: 'color-mix(in srgb, var(--foreground) 5%, transparent)' }
-  const divider = { backgroundColor: 'var(--ui-stroke-secondary)' }
+  const now = new Date()
+  const dayLabel = `${now.getMonth() + 1} 月 ${now.getDate()} 日`
 
   return jsxs('div', {
-    className: 'p-6 flex flex-col gap-4 max-w-5xl',
+    style: { padding: 24, display: 'flex', flexDirection: 'column', gap: 16, maxWidth: 1000, width: '100%' },
     children: [
       // ── 顶栏 ──
       jsxs('div', {
-        className: 'flex items-center justify-between',
+        style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between' },
         children: [
           jsxs('div', {
-            className: 'flex flex-col',
+            style: { display: 'flex', flexDirection: 'column', gap: 2 },
             children: [
-              jsx('div', { className: 'text-base font-medium', children: 'ACCTOKEN 用量' }),
+              jsx('div', { style: { fontSize: 15, fontWeight: 500 }, children: 'ACCTOKEN 用量' }),
               jsx('div', {
-                className: 'text-xs text-(--ui-text-quaternary)',
+                style: { fontSize: 11, color: 'var(--ui-text-quaternary)' },
                 children: `更新于 ${fmtClock(data.updated_at)}${isFetching ? ' · 刷新中…' : ''}`,
               }),
             ],
           }),
           jsx('button', {
             type: 'button',
-            className: 'rounded-md border border-(--ui-stroke-secondary) px-2.5 py-1 text-xs hover:bg-(--chrome-action-hover)',
+            style: { borderRadius: 6, border: '1px solid var(--ui-stroke-secondary)', padding: '4px 10px', fontSize: 12 },
             onClick: () => refetch(),
             children: '刷新',
           }),
@@ -588,33 +624,41 @@ function UsagePage({ fetchSummary }) {
 
       // ── 上排：能用的额度 + 今天 ──
       jsxs('div', {
-        className: 'grid grid-cols-3 gap-4',
+        style: { display: 'grid', gridTemplateColumns: '2fr 1fr', gap: 16, alignItems: 'stretch' },
         children: [
           jsxs('div', {
-            className: 'col-span-2 rounded-2xl border border-(--ui-stroke-secondary) p-5 flex flex-col gap-3',
+            style: CARD,
             children: [
               jsxs('div', {
-                className: 'flex items-center justify-between',
+                style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between' },
                 children: [
-                  jsx('div', { className: 'text-sm text-(--ui-text-secondary)', children: '能用的额度' }),
+                  jsx('div', { style: { fontSize: 13, color: 'var(--ui-text-secondary)' }, children: '能用的额度' }),
                   jsxs('div', {
-                    className: 'inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 text-[0.6875rem]',
-                    style: { color: 'var(--ui-accent)', backgroundColor: 'color-mix(in srgb, var(--ui-accent) 12%, transparent)' },
+                    style: {
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 6,
+                      borderRadius: 6,
+                      padding: '2px 8px',
+                      fontSize: 11,
+                      color: 'var(--ui-accent)',
+                      backgroundColor: 'color-mix(in srgb, var(--ui-accent) 12%, transparent)',
+                    },
                     children: [
-                      jsx('span', { className: 'inline-block h-1.5 w-1.5 rounded-full', style: { backgroundColor: 'var(--ui-accent)' } }),
+                      jsx('span', { style: { display: 'inline-block', width: 6, height: 6, borderRadius: 999, backgroundColor: 'var(--ui-accent)' } }),
                       '正常',
                     ],
                   }),
                 ],
               }),
-              jsx('div', { className: 'text-4xl font-semibold tabular-nums', children: fmtMoney(data.balance) }),
+              jsx('div', { style: BIG_NUM, children: fmtMoney(data.balance) }),
               jsx('div', {
-                className: 'text-xs text-(--ui-text-tertiary)',
+                style: { fontSize: 12, color: 'var(--ui-text-tertiary)' },
                 children: `总额度 ${fmtMoney(data.limit)} · 累计已用 ${fmtMoney(data.used)}`,
               }),
-              jsx('div', { className: 'h-px w-full my-1', style: divider }),
+              jsx('div', { style: DIVIDER }),
               jsxs('div', {
-                className: 'grid grid-cols-3 gap-4',
+                style: { display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 16 },
                 children: [
                   statCell('大约还能用', daysLeft === null ? '—' : `${daysLeft} 天`),
                   statCell('累计花费', fmtMoney(data.used)),
@@ -622,30 +666,27 @@ function UsagePage({ fetchSummary }) {
                 ],
               }),
               jsx('div', {
-                className: 'text-xs text-(--ui-text-quaternary)',
+                style: { fontSize: 12, color: 'var(--ui-text-quaternary)' },
                 children: data.avg_daily ? `按近 7 天平均每天 ${fmtMoney(data.avg_daily)}` : `快照覆盖 ${week.covered_days || 0} 天`,
               }),
             ],
           }),
 
           jsxs('div', {
-            className: 'rounded-2xl border border-(--ui-stroke-secondary) p-5 flex flex-col gap-3',
+            style: CARD,
             children: [
               jsxs('div', {
-                className: 'flex items-center justify-between',
+                style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between' },
                 children: [
-                  jsx('div', { className: 'text-sm font-medium', children: '今天' }),
-                  jsx('div', { className: 'text-xs text-(--ui-text-quaternary)', children: dayLabel }),
+                  jsx('div', { style: { fontSize: 13, fontWeight: 500 }, children: '今天' }),
+                  jsx('div', { style: { fontSize: 11, color: 'var(--ui-text-quaternary)' }, children: dayLabel }),
                 ],
               }),
-              jsx('div', {
-                className: 'text-3xl font-semibold tabular-nums',
-                children: `${t.source === 'estimate' ? '~' : ''}${fmtMoney(t.value)}`,
-              }),
-              jsx('div', { className: 'text-[0.6875rem] text-(--ui-text-quaternary)', children: todayHint(data, t) }),
-              jsx('div', { className: 'h-px w-full my-1', style: divider }),
+              jsx('div', { style: BIG_NUM, children: `${t.source === 'estimate' ? '~' : ''}${fmtMoney(t.value)}` }),
+              jsx('div', { style: { fontSize: 11, color: 'var(--ui-text-quaternary)' }, children: todayHint(data, t) }),
+              jsx('div', { style: DIVIDER }),
               jsxs('div', {
-                className: 'grid grid-cols-2 gap-3',
+                style: { display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 12 },
                 children: [
                   statCell('调用次数', `${today.calls || 0}`),
                   statCell('Token', fmtTokens(today.tokens)),
@@ -658,20 +699,26 @@ function UsagePage({ fetchSummary }) {
         ],
       }),
 
-      // ── 用量大卡 ──
+      // ── 用量大卡（对照网站：标题行 + 横排指标条 + 左图右排行）──
       jsxs('div', {
-        className: 'rounded-2xl border border-(--ui-stroke-secondary) p-5 flex flex-col gap-4',
+        style: CARD,
         children: [
           jsxs('div', {
-            className: 'flex items-center justify-between',
+            style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between' },
             children: [
-              jsx('div', { className: 'text-sm font-medium', children: '用量' }),
-              jsx('div', { className: 'text-xs text-(--ui-text-quaternary)', children: '近 7 天 · 按天' }),
+              jsx('div', { style: { fontSize: 15, fontWeight: 500 }, children: '用量' }),
+              jsx('div', { style: { fontSize: 12, color: 'var(--ui-text-quaternary)' }, children: '近 7 天 · 按天' }),
             ],
           }),
           jsxs('div', {
-            className: 'rounded-xl px-4 py-3 grid grid-cols-5 gap-4',
-            style: statBarBg,
+            style: {
+              borderRadius: 12,
+              padding: '12px 16px',
+              display: 'grid',
+              gridTemplateColumns: 'repeat(5, minmax(0, 1fr))',
+              gap: 16,
+              backgroundColor: 'color-mix(in srgb, var(--foreground) 5%, transparent)',
+            },
             children: [
               statCell('调用次数', `${week.calls || 0}`),
               statCell('花费', fmtMoney(week.cost)),
@@ -681,23 +728,23 @@ function UsagePage({ fetchSummary }) {
             ],
           }),
           jsxs('div', {
-            className: 'grid grid-cols-5 gap-6',
+            style: { display: 'grid', gridTemplateColumns: '3fr 2fr', gap: 24 },
             children: [
               jsxs('div', {
-                className: 'col-span-3 flex flex-col gap-2 min-w-0',
+                style: { display: 'flex', flexDirection: 'column', gap: 8, minWidth: 0 },
                 children: [
-                  jsx('div', { className: 'text-xs text-(--ui-text-secondary)', children: '花费 · 按天' }),
+                  jsx('div', { style: { fontSize: 12, color: 'var(--ui-text-secondary)' }, children: '花费 · 按天' }),
                   jsx(WeekBars, { week }),
                   jsx('div', {
-                    className: 'text-[0.6875rem] text-(--ui-text-quaternary)',
+                    style: { fontSize: 11, color: 'var(--ui-text-quaternary)' },
                     children: '实心 = 平台快照差分（精确）；半透明 = 本地 Hermes 用量估算',
                   }),
                 ],
               }),
               jsxs('div', {
-                className: 'col-span-2 flex flex-col gap-3 min-w-0',
+                style: { display: 'flex', flexDirection: 'column', gap: 12, minWidth: 0 },
                 children: [
-                  jsx('div', { className: 'text-xs text-(--ui-text-secondary)', children: '调用次数排行' }),
+                  jsx('div', { style: { fontSize: 12, color: 'var(--ui-text-secondary)' }, children: '调用次数排行' }),
                   jsx(ModelList, { models: data.models }),
                 ],
               }),
